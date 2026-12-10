@@ -780,9 +780,13 @@ impl<App: Application> ApplicationExt for App {
                 .map(|x| if x < 4.0 { x } else { x + 4.0 })
         };
 
+        // Keep a placeholder in the header slot when the header bar is hidden.
+        // If the slot is removed, `content` moves to a different child index
+        // and the widget tree diff throws away the state of everything inside
+        // it, which resets things like the nav bar's scroll position.
         let view_column = crate::widget::column::with_capacity(2)
-            .push_maybe(if core.window.show_headerbar {
-                Some({
+            .push(if core.window.show_headerbar {
+                Element::<'_, crate::Action<Self::Message>>::from({
                     let mut header = crate::widget::header_bar()
                         .focused(focused)
                         .maximized(maximized)
@@ -858,7 +862,9 @@ impl<App: Application> ApplicationExt for App {
                     }
                 })
             } else {
-                None
+                // Not `Length::Fixed(0.0)`: `Column::push` drops children with a
+                // zero fixed size, which would remove the slot again.
+                space::horizontal().width(Length::Shrink).into()
             })
             // The content element contains every element beneath the header.
             .push(content)
